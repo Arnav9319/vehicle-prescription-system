@@ -416,6 +416,12 @@ void printSmallTitle(string title) {
     printLine('-', 55);
 }
 
+// Put number formatting back to normal, so one decimal place
+// used for scores does not also round the prices printed later
+void resetNumberFormat() {
+    cout << defaultfloat << setprecision(6);
+}
+
 void showMatchBar(double score) {
     int filled = (int)(score * 2);
     cout << "  Match  : [";
@@ -424,6 +430,7 @@ void showMatchBar(double score) {
         else cout << "-";
     }
     cout << "] " << fixed << setprecision(1) << score << "/10" << endl;
+    resetNumberFormat();
 }
 
 void pauseAndReturn() {
@@ -665,7 +672,9 @@ public:
         for (int i = 0; i < count; i++) {
             cout << "\n  Recommendation #" << i + 1 << endl;
             scored[i].second->displayDetails();
-            double barScore = min(10.0, scored[i].first / 10.0);
+            // Highest possible score is 110: 100 for preferences
+            // plus up to 5 each for comfort and efficiency
+            double barScore = min(10.0, scored[i].first / 11.0);
             showMatchBar(barScore);
         }
     }
@@ -734,6 +743,7 @@ public:
         cout << setw(20) << "Efficiency"
              << setw(22) << c1->getEfficiencyScore()
              << setw(22) << c2->getEfficiencyScore() << endl;
+        resetNumberFormat();
 
         printLine();
         if (c1->getComfortScore() > c2->getComfortScore())
@@ -788,6 +798,7 @@ void showStatistics(CarDatabase& db) {
     cout << "  Average Price  : Rs. " << findAverage(prices) << " Lakhs" << endl;
     cout << "  Best Mileage   : " << findMax(mileages) << " km/l" << endl;
     cout << "  Avg Mileage    : " << findAverage(mileages) << " km/l" << endl;
+    resetNumberFormat();
 
     printSmallTitle("Cars by Category");
     cout << "  Hatchback : " << hatch << " cars" << endl;
@@ -1027,11 +1038,11 @@ int main() {
     // Welcome screen
     printLine('*');
     cout << "*                                                     *" << endl;
-    cout << "*      AUTOMATED VEHICLE PRESCRIPTION SYSTEM         *" << endl;
-    cout << "*         Find Your Perfect Car With Ease            *" << endl;
+    cout << "*      AUTOMATED VEHICLE PRESCRIPTION SYSTEM          *" << endl;
+    cout << "*         Find Your Perfect Car With Ease             *" << endl;
     cout << "*                                                     *" << endl;
-    cout << "*   Agastya Singh Rawat  |  Arnav Singh  |  Neerav   *" << endl;
-    cout << "*                  Batch: 25BT03                     *" << endl;
+    cout << "*   Agastya Singh Rawat  |  Arnav Singh  |  Neerav    *" << endl;
+    cout << "*                  Batch: 25BT03                      *" << endl;
     cout << "*                                                     *" << endl;
     printLine('*');
 
