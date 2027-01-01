@@ -6,7 +6,7 @@ A C++ console program that recommends cars based on your budget, fuel type, car 
 
 - **Car prescription:** answer six questions and get up to five recommended cars, each with a match score out of 10
 - **Browse:** view cars by category (Hatchback, Sedan, SUV, MUV) or all at once
-- **Compare:** see two cars side by side, including comfort and efficiency scores
+- **Compare:** see two cars side by side, including comfort and efficiency scores. Add the fuel type to pick a version, such as `Nexon Electric`
 - **Statistics:** price and mileage figures, and car counts by category and fuel type
 
 The built-in database has 28 cars. Prices are in lakhs of rupees.
@@ -25,7 +25,7 @@ g++ -std=c++17 -o VehiclePrescription main.cpp
 
 On Windows, run `VehiclePrescription.exe` instead.
 
-Type options exactly as they are shown, including capital letters (for example `Petrol`, not `petrol`). The program writes its car list to `car_data.txt` each time it starts.
+Capital letters do not matter when you type an option, so `petrol` and `Petrol` both work. The program writes its car list to `car_data.txt` each time it starts.
 
 ## How scoring works
 
@@ -41,6 +41,8 @@ Cars outside your budget are left out. The rest earn points:
 | Enough seats | 5 |
 | Comfort score | up to 5 |
 | Efficiency score | up to 5 |
+
+Efficiency is based on mileage. Electric cars use no fuel, so they get the full efficiency score.
 
 The total, out of 110, is scaled to a match score out of 10. Apart from budget, your answers are preferences rather than strict filters, so a car that misses one can still appear lower in the list.
 

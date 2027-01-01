@@ -25,7 +25,10 @@
 #include <vector>
 #include <fstream>
 #include <iomanip>
-#include <limits>
+#include <sstream>
+#include <cctype>
+#include <cmath>
+#include <cstdlib>
 using namespace std;
 
 // ============================================================
@@ -106,6 +109,16 @@ public:
     int getSeats()           const { return seatingCapacity; }
     int getYear()            const { return year; }
 
+    // Electric cars use no fuel, so km/l does not apply to them
+    bool isElectric() const { return fuelType == "Electric"; }
+
+    string getMileageText() const {
+        if (isElectric()) return "N/A (electric)";
+        ostringstream text;
+        text << mileage << " km/l";
+        return text.str();
+    }
+
     // --------------------------------------------------------
     // Function Overloading - same name, different parameters
     // --------------------------------------------------------
@@ -118,7 +131,7 @@ public:
         cout << "  Category     : " << category << endl;
         cout << "  Fuel Type    : " << fuelType << endl;
         cout << "  Price        : Rs. " << price << " Lakhs" << endl;
-        cout << "  Mileage      : " << mileage << " km/l" << endl;
+        cout << "  Mileage      : " << getMileageText() << endl;
         cout << "  Seating      : " << seatingCapacity << " persons" << endl;
         cout << "  Usage        : " << usageType << endl;
         cout << "  Transmission : " << transmission << endl;
@@ -142,7 +155,7 @@ public:
         cout << "  " << brand << " " << model << " (" << year << ")" << endl;
         cout << "  Price   : Rs. " << price << " Lakhs" << endl;
         cout << "  Fuel    : " << fuelType << endl;
-        cout << "  Mileage : " << mileage << " km/l" << endl;
+        cout << "  Mileage : " << getMileageText() << endl;
     }
 
     // --------------------------------------------------------
@@ -170,7 +183,7 @@ public:
         os << c.brand << " " << c.model
            << " | Rs." << c.price << "L"
            << " | " << c.fuelType
-           << " | " << c.mileage << " km/l";
+           << " | " << c.getMileageText();
         return os;
     }
 };
@@ -218,6 +231,7 @@ public:
     }
 
     double getEfficiencyScore() const override {
+        if (isElectric()) return 10.0;
         if (mileage >= 22) return 10.0;
         else if (mileage >= 18) return 8.0;
         else if (mileage >= 14) return 6.0;
@@ -262,6 +276,7 @@ public:
     }
 
     double getEfficiencyScore() const override {
+        if (isElectric()) return 10.0;
         if (mileage >= 20) return 9.0;
         else if (mileage >= 15) return 7.0;
         else if (mileage >= 10) return 5.0;
@@ -306,6 +321,7 @@ public:
     }
 
     double getEfficiencyScore() const override {
+        if (isElectric()) return 10.0;
         if (mileage >= 18) return 8.0;
         else if (mileage >= 14) return 6.0;
         else if (mileage >= 10) return 4.0;
@@ -350,6 +366,7 @@ public:
     }
 
     double getEfficiencyScore() const override {
+        if (isElectric()) return 10.0;
         if (mileage >= 18) return 8.0;
         else if (mileage >= 14) return 6.0;
         else if (mileage >= 10) return 4.0;
@@ -433,10 +450,47 @@ void showMatchBar(double score) {
     resetNumberFormat();
 }
 
+// Read one full line of input without spaces at the ends.
+// Closes the program if there is no more input to read.
+string readLine() {
+    string line;
+    if (!getline(cin, line)) {
+        cout << "\n  No more input. Closing program." << endl;
+        exit(0);
+    }
+    size_t start = line.find_first_not_of(" \t\r");
+    if (start == string::npos) return "";
+    size_t end = line.find_last_not_of(" \t\r");
+    return line.substr(start, end - start + 1);
+}
+
+string toLower(string text) {
+    for (char& ch : text) ch = tolower((unsigned char)ch);
+    return text;
+}
+
+// Find the option the user typed, ignoring capital letters.
+// Returns an empty string if it is not one of the options.
+string matchOption(string input, vector<string> options) {
+    for (string option : options) {
+        if (toLower(input) == toLower(option)) return option;
+    }
+    return "";
+}
+
+// Convert text to a number. Rejects text like "5abc".
+double readNumber() {
+    string text = readLine();
+    size_t used = 0;
+    double value = stod(text, &used);
+    if (used != text.size() || !isfinite(value))
+        throw InvalidInputException("Enter a valid number.");
+    return value;
+}
+
 void pauseAndReturn() {
     cout << "\n  Press Enter to go back to main menu...";
-    cin.ignore(numeric_limits<streamsize>::max(), '\n');
-    cin.get();
+    readLine();
 }
 
 // ============================================================
@@ -695,11 +749,19 @@ public:
     // Compare two cars side by side
     void compareTwoCars(vector<Car*>& cars,
                         string name1, string name2) {
+        name1 = toLower(name1);
+        name2 = toLower(name2);
+        if (name1.empty() || name2.empty()) {
+            throw InvalidInputException("Please enter both car names.");
+        }
+
         Car* c1 = nullptr;
         Car* c2 = nullptr;
 
         for (Car* c : cars) {
-            string full = c->getBrand() + " " + c->getModel();
+            // Fuel is included so "Nexon Electric" can be found too
+            string full = toLower(c->getBrand() + " " + c->getModel()
+                                  + " " + c->getFuelType());
             if (full.find(name1) != string::npos && c1 == nullptr)
                 c1 = c;
             if (full.find(name2) != string::npos && c2 == nullptr)
@@ -709,6 +771,10 @@ public:
         if (!c1 || !c2) {
             throw InvalidInputException(
                 "One or both cars not found. Check spelling.");
+        }
+        if (c1 == c2) {
+            throw InvalidInputException(
+                "Both names match the same car. Enter two different cars.");
         }
 
         printTitle("CAR COMPARISON");
@@ -727,9 +793,9 @@ public:
         cout << setw(20) << "Fuel"
              << setw(22) << c1->getFuelType()
              << setw(22) << c2->getFuelType() << endl;
-        cout << setw(20) << "Mileage km/l"
-             << setw(22) << c1->getMileage()
-             << setw(22) << c2->getMileage() << endl;
+        cout << setw(20) << "Mileage"
+             << setw(22) << c1->getMileageText()
+             << setw(22) << c2->getMileageText() << endl;
         cout << setw(20) << "Seating"
              << setw(22) << c1->getSeats()
              << setw(22) << c2->getSeats() << endl;
@@ -746,19 +812,29 @@ public:
         resetNumberFormat();
 
         printLine();
-        if (c1->getComfortScore() > c2->getComfortScore())
-            cout << "  >> " << c1->getBrand() << " "
-                 << c1->getModel() << " is more comfortable." << endl;
-        else
-            cout << "  >> " << c2->getBrand() << " "
-                 << c2->getModel() << " is more comfortable." << endl;
+        string full1 = c1->getBrand() + " " + c1->getModel();
+        string full2 = c2->getBrand() + " " + c2->getModel();
+        if (full1 == full2) {
+            full1 += " (" + c1->getFuelType() + ")";
+            full2 += " (" + c2->getFuelType() + ")";
+        }
 
-        if (c1->getMileage() > c2->getMileage())
-            cout << "  >> " << c1->getBrand() << " "
-                 << c1->getModel() << " gives better mileage." << endl;
+        if (c1->getComfortScore() == c2->getComfortScore())
+            cout << "  >> Both cars are equally comfortable." << endl;
+        else if (c1->getComfortScore() > c2->getComfortScore())
+            cout << "  >> " << full1 << " is more comfortable." << endl;
         else
-            cout << "  >> " << c2->getBrand() << " "
-                 << c2->getModel() << " gives better mileage." << endl;
+            cout << "  >> " << full2 << " is more comfortable." << endl;
+
+        if (c1->isElectric() || c2->isElectric())
+            cout << "  >> Mileage cannot be compared with an electric car."
+                 << endl;
+        else if (c1->getMileage() == c2->getMileage())
+            cout << "  >> Both cars give the same mileage." << endl;
+        else if (c1->getMileage() > c2->getMileage())
+            cout << "  >> " << full1 << " gives better mileage." << endl;
+        else
+            cout << "  >> " << full2 << " gives better mileage." << endl;
     }
 };
 
@@ -828,15 +904,14 @@ void browseCars(CarDatabase& db) {
     printLine('-', 55);
     cout << "  Enter choice (1-5): ";
 
-    int ch;
-    cin >> ch;
+    string ch = readLine();
 
     string selected = "";
-    if (ch == 1) selected = "Hatchback";
-    else if (ch == 2) selected = "Sedan";
-    else if (ch == 3) selected = "SUV";
-    else if (ch == 4) selected = "MUV";
-    else if (ch == 5) selected = "All";
+    if (ch == "1") selected = "Hatchback";
+    else if (ch == "2") selected = "Sedan";
+    else if (ch == "3") selected = "SUV";
+    else if (ch == "4") selected = "MUV";
+    else if (ch == "5") selected = "All";
     else {
         cout << "  Invalid choice!" << endl;
         return;
@@ -862,7 +937,7 @@ void browseCars(CarDatabase& db) {
 void getPrescription(CarDatabase& db, RecommendationEngine& engine) {
     printTitle("CAR PRESCRIPTION");
     cout << "  Answer the questions below." << endl;
-    cout << "  Type exactly as shown in options." << endl;
+    cout << "  Choose from the options shown." << endl;
     printLine('-', 55);
 
     double minBudget, maxBudget;
@@ -874,12 +949,10 @@ void getPrescription(CarDatabase& db, RecommendationEngine& engine) {
     while (!validBudget) {
         try {
             cout << "\n  Min Budget (Lakhs): ";
-            string s1; cin >> s1;
-            minBudget = stod(s1);
+            minBudget = readNumber();
 
             cout << "  Max Budget (Lakhs): ";
-            string s2; cin >> s2;
-            maxBudget = stod(s2);
+            maxBudget = readNumber();
 
             if (minBudget <= 0 || maxBudget <= 0)
                 throw InvalidInputException("Budget must be positive.");
@@ -903,9 +976,9 @@ void getPrescription(CarDatabase& db, RecommendationEngine& engine) {
             cout << "\n  Fuel Type" << endl;
             cout << "  Options: Petrol | Diesel | CNG | Electric | Any" << endl;
             cout << "  Enter: ";
-            cin >> fuel;
-            if (fuel != "Petrol" && fuel != "Diesel" &&
-                fuel != "CNG" && fuel != "Electric" && fuel != "Any") {
+            fuel = matchOption(readLine(),
+                {"Petrol", "Diesel", "CNG", "Electric", "Any"});
+            if (fuel == "") {
                 throw InvalidInputException(
                     "Invalid fuel. Choose from the options above.");
             }
@@ -922,10 +995,9 @@ void getPrescription(CarDatabase& db, RecommendationEngine& engine) {
             cout << "\n  Car Category" << endl;
             cout << "  Options: Hatchback | Sedan | SUV | MUV | Any" << endl;
             cout << "  Enter: ";
-            cin >> category;
-            if (category != "Hatchback" && category != "Sedan" &&
-                category != "SUV" && category != "MUV" &&
-                category != "Any") {
+            category = matchOption(readLine(),
+                {"Hatchback", "Sedan", "SUV", "MUV", "Any"});
+            if (category == "") {
                 throw InvalidInputException(
                     "Invalid category. Choose from the options above.");
             }
@@ -942,10 +1014,9 @@ void getPrescription(CarDatabase& db, RecommendationEngine& engine) {
             cout << "\n  Usage Type" << endl;
             cout << "  Options: City | Highway | Family | Adventure | Any" << endl;
             cout << "  Enter: ";
-            cin >> usage;
-            if (usage != "City" && usage != "Highway" &&
-                usage != "Family" && usage != "Adventure" &&
-                usage != "Any") {
+            usage = matchOption(readLine(),
+                {"City", "Highway", "Family", "Adventure", "Any"});
+            if (usage == "") {
                 throw InvalidInputException(
                     "Invalid usage. Choose from the options above.");
             }
@@ -962,9 +1033,9 @@ void getPrescription(CarDatabase& db, RecommendationEngine& engine) {
             cout << "\n  Transmission" << endl;
             cout << "  Options: Manual | Automatic | Any" << endl;
             cout << "  Enter: ";
-            cin >> transmission;
-            if (transmission != "Manual" && transmission != "Automatic"
-                && transmission != "Any") {
+            transmission = matchOption(readLine(),
+                {"Manual", "Automatic", "Any"});
+            if (transmission == "") {
                 throw InvalidInputException(
                     "Invalid transmission. Choose Manual, Automatic or Any.");
             }
@@ -979,8 +1050,10 @@ void getPrescription(CarDatabase& db, RecommendationEngine& engine) {
     while (!validSeats) {
         try {
             cout << "\n  Minimum Seats Needed (4 to 9): ";
-            string s; cin >> s;
-            seats = stoi(s);
+            double number = readNumber();
+            seats = (int)number;
+            if (seats != number)
+                throw InvalidInputException("Enter a whole number.");
             if (seats < 4 || seats > 9)
                 throw InvalidInputException(
                     "Seats must be between 4 and 9.");
@@ -1014,12 +1087,12 @@ void getPrescription(CarDatabase& db, RecommendationEngine& engine) {
 
 void compareModule(CarDatabase& db, RecommendationEngine& engine) {
     printTitle("COMPARE TWO CARS");
-    cout << "  Enter part of first car name (e.g. Swift): ";
+    cout << "  Enter first car name (e.g. Swift): ";
     string name1;
-    cin >> name1;
-    cout << "  Enter part of second car name (e.g. Baleno): ";
+    name1 = readLine();
+    cout << "  Enter second car name (e.g. Nexon Electric): ";
     string name2;
-    cin >> name2;
+    name2 = readLine();
 
     try {
         engine.compareTwoCars(db.getCars(), name1, name2);
@@ -1066,12 +1139,11 @@ int main() {
         printLine('-', 55);
         cout << "  Enter choice (1-5): ";
 
-        string input;
-        cin >> input;
+        string input = readLine();
 
         try {
             // Check if input is a number
-            bool isNum = true;
+            bool isNum = !input.empty() && input.size() <= 3;
             for (char ch : input) {
                 if (!isdigit(ch)) {
                     isNum = false;
