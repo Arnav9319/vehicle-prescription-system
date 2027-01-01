@@ -1,0 +1,6 @@
+# Build output
+VehiclePrescription
+VehiclePrescription.exe
+
+# Written by the program each time it runs
+car_data.txt
